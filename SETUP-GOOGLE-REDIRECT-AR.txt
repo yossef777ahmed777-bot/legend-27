@@ -1,0 +1,14 @@
+إعداد رابط رجوع Google وSupabase - LEGEND 27
+
+1) ارفع محتويات هذا المجلد إلى جذر مستودع GitHub Pages.
+2) افتح رابط اللعبة المنشور (يجب أن يبدأ بـ https://).
+3) في Supabase > Authentication > URL Configuration:
+   - Site URL: ضع رابط اللعبة المنشور كما يظهر في شريط المتصفح.
+   - Redirect URLs: أضف رابط اللعبة نفسه.
+4) احفظ الإعدادات.
+5) في Google Cloud > OAuth Client > Authorized redirect URIs يجب أن يبقى رابط Callback الخاص بـ Supabase:
+   https://hdxyturyzfiiermdwlgi.supabase.co/auth/v1/callback
+
+الكود لا يرسل localhost أو file:// كعنوان رجوع صريح. عند التشغيل على موقع مستضاف يستخدم عنوان الموقع الحالي. عند التشغيل محليًا يترك Supabase يستخدم Site URL المضبوط أعلاه.
+
+لا تضع Client Secret داخل ملفات اللعبة أو GitHub. احتفظ به داخل Supabase فقط.
