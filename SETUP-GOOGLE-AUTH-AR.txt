@@ -1,0 +1,16 @@
+إعداد تسجيل الدخول بحساب Google في LEGEND 27
+
+هذه الخطوات مطلوبة قبل اختبار زر Google أو نشر اللعبة:
+
+1) من Google Cloud Console أنشئ OAuth Client من نوع Web application.
+2) أضف Authorized redirect URI التالي كما هو:
+   https://hdxyturyzfiiermdwlgi.supabase.co/auth/v1/callback
+3) أضف عنوان موقع اللعبة النهائي ضمن Authorized JavaScript origins.
+4) افتح Supabase Dashboard > Authentication > Sign In / Providers > Google.
+5) فعّل Google، ثم أدخل Client ID وClient Secret واحفظ.
+6) افتح Authentication > URL Configuration.
+7) عيّن Site URL إلى رابط GitHub Pages النهائي، وأضف الرابط نفسه إلى Redirect URLs.
+8) اختبر تسجيل Google من رابط HTTPS النهائي بعد ضبط الإعدادات.
+
+لا تضع Client Secret أو service_role key داخل ملفات HTML أو GitHub.
+لا يمكن اختبار OAuth الحقيقي قبل إدخال بيانات Google وضبط عناوين الرجوع.
