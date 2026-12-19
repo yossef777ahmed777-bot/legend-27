@@ -1,4 +1,6 @@
-const CACHE_NAME = 'legend27-v5-147-sw-update';
+
+const CACHE_NAME = 'legend27-v5-148-network-first';
+const CACHE_PREFIX = 'legend27-';
 
 const APP_SHELL = [
   './manifest.webmanifest',
@@ -19,10 +21,11 @@ self.addEventListener('install', (event) => {
       APP_SHELL.map(async (url) => {
         try {
           const response = await fetch(url, { cache: 'reload' });
-          if (response.ok && !response.redirected) {
+
+          if (isCacheableResponse(response)) {
             await cache.put(url, response);
           }
-        } catch (error) {
+        } catch (_) {
           // Optional file unavailable.
         }
       })
@@ -31,11 +34,12 @@ self.addEventListener('install', (event) => {
     // The main application page is required.
     const page = await fetch(ROOT, { cache: 'no-store' });
 
-    if (!page.ok || page.redirected) {
+    if (!isCacheableResponse(page)) {
       throw new Error('Unable to load app page');
     }
 
     await cache.put(INDEX, page.clone());
+
     await self.skipWaiting();
   })());
 });
@@ -47,7 +51,7 @@ self.addEventListener('activate', (event) => {
     await Promise.all(
       keys
         .filter((key) =>
-          key.startsWith('legend27-') &&
+          key.startsWith(CACHE_PREFIX) &&
           key !== CACHE_NAME
         )
         .map((key) => caches.delete(key))
@@ -84,6 +88,14 @@ function isStaticAsset(request, url) {
     .test(url.pathname);
 }
 
+function isCacheableResponse(response) {
+  return !!response &&
+    response.ok &&
+    response.status === 200 &&
+    !response.redirected &&
+    (response.type === 'basic' || response.type === 'default');
+}
+
 // Network-first for application navigation.
 function networkFirstNavigation(event) {
   event.respondWith((async () => {
@@ -92,13 +104,14 @@ function networkFirstNavigation(event) {
         cache: 'no-store'
       });
 
-      if (response.ok && !response.redirected) {
+      if (isCacheableResponse(response)) {
         const cache = await caches.open(CACHE_NAME);
+
         await cache.put(INDEX, response.clone()).catch(() => {});
       }
 
       return response;
-    } catch (error) {
+    } catch (_) {
       const cache = await caches.open(CACHE_NAME);
 
       return (
@@ -110,33 +123,26 @@ function networkFirstNavigation(event) {
   })());
 }
 
-// Cache-first for static files, with background update.
-function cacheFirstThenUpdate(event, request) {
-  const update = (async () => {
-    const response = await fetch(request, {
-      cache: 'no-cache'
-    });
-
-    if (response.ok && !response.redirected) {
-      const cache = await caches.open(CACHE_NAME);
-      await cache.put(request, response.clone()).catch(() => {});
-    }
-
-    return response;
-  })();
-
-  event.waitUntil(update.catch(() => {}));
-
+// Network-first for static assets.
+// Use cached files only when the network is unavailable.
+function networkFirstStaticAsset(event, request) {
   event.respondWith((async () => {
     const cache = await caches.open(CACHE_NAME);
-    const cached = await cache.match(request);
-
-    if (cached) return cached;
 
     try {
-      return await update;
-    } catch (error) {
-      return Response.error();
+      const response = await fetch(request, {
+        cache: 'no-store'
+      });
+
+      if (isCacheableResponse(response)) {
+        await cache.put(request, response.clone()).catch(() => {});
+      }
+
+      return response;
+    } catch (_) {
+      const cached = await cache.match(request);
+
+      return cached || Response.error();
     }
   })());
 }
@@ -144,20 +150,30 @@ function cacheFirstThenUpdate(event, request) {
 self.addEventListener('fetch', (event) => {
   const request = event.request;
 
-  if (request.method !== 'GET') return;
+  if (request.method !== 'GET') {
+    return;
+  }
 
   const url = new URL(request.url);
 
-  if (url.origin !== self.location.origin) return;
+  // Ignore requests to external origins.
+  if (url.origin !== self.location.origin) {
+    return;
+  }
 
-  if (isExcludedRequest(url)) return;
+  // Never cache authentication, API, storage or owner requests.
+  if (isExcludedRequest(url)) {
+    return;
+  }
 
+  // Always try the network first for app navigation.
   if (request.mode === 'navigate') {
     networkFirstNavigation(event);
     return;
   }
 
+  // Always try the network first for static assets.
   if (isStaticAsset(request, url)) {
-    cacheFirstThenUpdate(event, request);
+    networkFirstStaticAsset(event, request);
   }
 });
